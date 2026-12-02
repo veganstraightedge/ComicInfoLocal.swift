@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-02
+
 ### Added
 
 - **`Local`**, a `ComicInfo.MetadataSource` that keeps what Metron, Comic Vine and the Grand Comics Database answer, and reads it back with no network. It's the Swift counterpart of [comicinfo-local](https://github.com/veganstraightedge/comicinfo-local) 0.1.0, and keeps the same files, so the two can share one root folder. Needs ComicInfo.swift 1.12.0 and the three adapters' 0.3.0.
