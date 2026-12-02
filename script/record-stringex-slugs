@@ -1,0 +1,29 @@
+#!/bin/sh
+# Writes Tests/ComicInfoLocalTests/Fixtures/stringex_slugs.jsonl: each name in the Ruby script below,
+# with the slug the stringex gem's to_url makes of it, which comicinfo-local names folders with.
+#
+# Run it from a checkout beside comicinfo-local, whose bundle has stringex:
+#
+#   script/record-stringex-slugs
+set -e
+cd "$(dirname "$0")/.."
+fixture="$(pwd)/Tests/ComicInfoLocalTests/Fixtures/stringex_slugs.jsonl"
+cd ../comicinfo-local
+rv run bundle exec ruby -rjson -rstringex -e '
+  names = [
+    "Saga", "Cory Doctorow'"'"'s Futuristic Tales of the Here and Now", "Spider-Man/Deadpool", "X-Men",
+    "Batman & Robin", "Pokémon Adventures", "2000 AD", "Love and Rockets (1982)", "Archie'"'"'s Pal Jughead",
+    "Hellboy: Seed of Destruction", "100% Biodegradable", "$1.00 Comics", "Ms. Marvel", "Y: The Last Man",
+    "Æon Flux", "Straße", "Ghost Rider 2099", "@Large", "#1 Fan", "Kid Eternity!", "What If...?",
+    "“Smart” Quotes", "Doug Wildey’s Rio", "Batman/Superman", "Sandman: Overture", "Bone + Friends",
+    "Ōkami", "Groo the Wanderer", "  Spaced  Out  ", "A.B.C. Warriors", "Superman = Clark",
+    "Thor & Loki: Blood Brothers", "Café Noir", "Ça Va", "Søren", "Ünder", "Dr. Strange", "Mr. & Mrs. X",
+    "1/2 Price", "Tom & Jerry 50¢", "10 * 2", "Fun_Time", "Óscar", "Batman &amp; Robin", "<b>Bold</b> Title",
+    "£5 Comics", "€2.50 Book", "¥ Manga", "2,000 AD", "½ Price", "Rock `n` Roll", "Rock '"'"'n'"'"' Roll", "O.M.A.C.",
+    "J. Jonah", "Wolverine (A.B.C.)", "Mañana", "Łódź", "Ærøskøbing", "Café—Noir", "Café–Noir", "© Comics",
+    "Tab\tHere", "9 ° Hot", "10 ÷ 2", "C:\\Path", "Ａ／Ｂ", "Kid'"'"'s", "'"'"'Quoted'"'"'", "X--Men", "-Dash-", "end.",
+    ".start", "a.b", "1.2.3", "Vol. 2", "No. 1", "The ½ Hour", "™ Brand", "Ελληνικά", "Русский", "漫画",
+    "1", "001", "1.MU", "½", "0", "-1", "Annual 1", "1A", "10.5"
+  ]
+  names.each { |name| puts JSON.generate([name, name.to_url]) }
+' > "$fixture"
