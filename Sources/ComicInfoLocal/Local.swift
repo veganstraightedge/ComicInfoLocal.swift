@@ -94,6 +94,35 @@ public struct Local: ComicInfo.MetadataSource {
     return linked?.issue
   }
 
+  /// Writes each kept issue's merged record under `series/`, as YAML, JSON and Markdown, such as
+  /// `series/saga-2012/001.yml`, and returns their paths under the root.
+  ///
+  /// `series/` is made again from `raw/` each time: what was in it before is removed first.
+  @discardableResult
+  public func writeRecords() throws -> [String] {
+    let series = root.appending(path: "series")
+    if FileManager.default.fileExists(atPath: series.path) {
+      try FileManager.default.removeItem(at: series)
+    }
+
+    return try linkedIssues().flatMap { linked in
+      let record = Record(linkedIssues: linked)
+      return [
+        try write(record.yaml(), to: "\(record.path).yml"),
+        try write(record.json, to: "\(record.path).json"),
+        try write(record.markdown(), to: "\(record.path).md"),
+      ]
+    }
+  }
+
+  /// Writes `text` to `path` under the root, making its folder, and returns `path`.
+  private func write(_ text: String, to path: String) throws -> String {
+    let file = root.appending(path: path)
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try text.write(to: file, atomically: true, encoding: .utf8)
+    return path
+  }
+
   /// Every kept issue, linked to the other providers' kept issues Metron says are the same one.
   func linkedIssues() throws -> [LinkedIssues] {
     let all = try savedIssues()

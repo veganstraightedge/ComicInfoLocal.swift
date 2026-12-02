@@ -1,6 +1,7 @@
 import ComicInfo
 import Foundation
 import Testing
+import Yams
 
 @testable import ComicInfoLocal
 
@@ -197,6 +198,56 @@ struct LocalTests {
 
   @Test func testAPageWhoseIssueWasNeverKeptIsNil() async throws {
     #expect(try await local.issue(at: url("https://www.comics.org/issue/1/")) == nil)
+  }
+
+  // MARK: Records
+
+  /// A root with a copy of the fixture's `raw/`, removed by the caller.
+  private func rootWithRaw() throws -> URL {
+    let root = try Fixtures.emptyFolder()
+    try FileManager.default.copyItem(at: Fixtures.url("root").appending(path: "raw"), to: root.appending(path: "raw"))
+    return root
+  }
+
+  @Test func testEachIssuesMergedRecordIsWrittenAsYAMLJSONAndMarkdownUnderSeries() throws {
+    let root = try rootWithRaw()
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let written = try Local(root: root).writeRecords()
+
+    #expect(
+      written == [
+        "series/saga-2012/001.yml",
+        "series/saga-2012/001.json",
+        "series/saga-2012/001.md",
+        "series/cory-doctorows-futuristic-tales-of-the-here-and-now-2007/001.yml",
+        "series/cory-doctorows-futuristic-tales-of-the-here-and-now-2007/001.json",
+        "series/cory-doctorows-futuristic-tales-of-the-here-and-now-2007/001.md",
+      ])
+    #expect(written.allSatisfy { FileManager.default.fileExists(atPath: root.appending(path: $0).path) })
+    let yaml = try String(contentsOf: root.appending(path: "series/saga-2012/001.yml"), encoding: .utf8)
+    #expect((try Yams.load(yaml: yaml) as? [String: Any])?["id"] as? String == "metron-31660")
+  }
+
+  @Test func testRecordsWrittenBeforeAreRemovedSoSeriesIsOnlyWhatRawMakesNow() throws {
+    let root = try rootWithRaw()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let stale = root.appending(path: "series/gone-1999/001.yml")
+    try FileManager.default.createDirectory(at: stale.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try "id: metron-1\n".write(to: stale, atomically: true, encoding: .utf8)
+
+    _ = try Local(root: root).writeRecords()
+
+    #expect(!FileManager.default.fileExists(atPath: stale.path))
+  }
+
+  @Test func testRawIsLeftAlone() throws {
+    let root = try rootWithRaw()
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    _ = try Local(root: root).writeRecords()
+
+    #expect(FileManager.default.fileExists(atPath: root.appending(path: "raw/metron/issue/31660.json").path))
   }
 
   private func url(_ text: String) throws -> URL {
