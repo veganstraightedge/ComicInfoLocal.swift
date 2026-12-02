@@ -66,4 +66,140 @@ struct LocalTests {
     #expect(local.missingDetails(for: try issue("number_only.xml")) == sentence)
     #expect(local.missingDetails(for: try issue("series_only.xml")) == sentence)
   }
+
+  // MARK: Matches
+
+  @Test func testTheMatchesAreEachKeptIssueWithTheNumberInASeriesNamedLikeTheIssues() async throws {
+    let matches = try await local.matches(for: try issue("saga_1.xml"))
+
+    #expect(matches.map(\.id) == ["metron-31660"])
+    let match = try #require(matches.first)
+    #expect(match.heading == "Saga (2012) #1")
+    #expect(match.series == "Saga")
+    #expect(match.number == "1")
+    #expect(match.title == "Chapter One")
+    #expect(match.coverDate == "2012-03-01")
+    #expect(match.siteURL?.absoluteString == "https://metron.cloud/issue/saga-2012-1/")
+  }
+
+  @Test func testAnIssueMetronLinksToOtherProvidersIsOneMatchCreditingEach() async throws {
+    let match = try #require(try await local.matches(for: try issue("saga_1.xml")).first)
+    #expect(match.details == "Metron, Grand Comics Database · Cover date 2012-03-01")
+  }
+
+  @Test func testAKeptComicVineIssueIsAMatchWithItsVolume() async throws {
+    let match = try #require(try await local.matches(for: try issue("futuristic_tales_1.xml")).first)
+
+    #expect(match.id == "comic_vine-140529")
+    #expect(match.heading == "Cory Doctorow's Futuristic Tales of the Here and Now (2007) #1")
+    #expect(match.coverDate == "2007-10-01")
+    #expect(match.details == "Comic Vine · Cover date 2007-10-01")
+  }
+
+  @Test func testAKeptGCDIssueNoMetronIssueLinksToIsItsOwnMatch() async throws {
+    let root = try Fixtures.emptyFolder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try FileManager.default.createDirectory(at: root.appending(path: "raw"), withIntermediateDirectories: true)
+    try FileManager.default.copyItem(
+      at: Fixtures.url("root").appending(path: "raw/grand_comics_database"),
+      to: root.appending(path: "raw/grand_comics_database"))
+
+    let match = try #require(try await Local(root: root).matches(for: try issue("saga_1.xml")).first)
+
+    #expect(match.id == "grand_comics_database-911609")
+    #expect(match.heading == "Saga (2012) #1")
+    #expect(match.coverDate == "2012-03")
+    #expect(match.details == "Grand Comics Database · Cover date 2012-03")
+    #expect(match.siteURL?.absoluteString == "https://www.comics.org/issue/911609/")
+  }
+
+  @Test func testCaseInTheSeriesAndLeadingZerosInTheNumberAreIgnored() async throws {
+    #expect(try await local.matches(for: try issue("saga_001_lowercase.xml")).map(\.id) == ["metron-31660"])
+  }
+
+  @Test func testThereAreNoMatchesWhenNoKeptIssueHasTheNumber() async throws {
+    #expect(try await local.matches(for: try issue("saga_2.xml")).isEmpty)
+  }
+
+  @Test func testThereAreNoMatchesWhenNothingIsKept() async throws {
+    let empty = Local(root: FileManager.default.temporaryDirectory.appending(path: "comicinfo-local-nothing-saved"))
+    #expect(try await empty.matches(for: try issue("saga_1.xml")).isEmpty)
+  }
+
+  // MARK: Issue
+
+  @Test func testAKeptMetronIssueIsReadAsItsAdapterReadsIt() async throws {
+    let found = try await local.issue(for: ComicInfo.Match(id: "metron-31660", heading: "Saga (2012) #1", series: "Saga"))
+
+    #expect(found.series == "Saga")
+    #expect(found.number == "1")
+    #expect(found.title == "Chapter One")
+    #expect(found.year == 2012)
+  }
+
+  @Test func testAKeptComicVineIssueIsReadWithItsKeptVolume() async throws {
+    let match = ComicInfo.Match(id: "comic_vine-140529", heading: "Futuristic Tales #1", series: "Futuristic Tales")
+    let found = try await local.issue(for: match)
+
+    #expect(found.series == "Cory Doctorow's Futuristic Tales of the Here and Now")
+    #expect(found.title == "Anda's Game")
+    #expect(found.publisher == "IDW Publishing")
+    #expect(found.count == 1)
+  }
+
+  @Test func testWhatMetronLeavesBlankIsFilledFromTheIssuesItLinksTo() async throws {
+    let found = try await local.issue(for: ComicInfo.Match(id: "metron-31660", heading: "Saga (2012) #1", series: "Saga"))
+
+    #expect(found.title == "Chapter One")
+    #expect(found.colorist == "Fiona Staples")
+  }
+
+  @Test func testAnyLinkedIssuesIDGivesTheSameMergedIssue() async throws {
+    let metron = try await local.issue(for: ComicInfo.Match(id: "metron-31660", heading: "Saga (2012) #1", series: "Saga"))
+    let linked = try await local.issue(
+      for: ComicInfo.Match(id: "grand_comics_database-911609", heading: "Saga #1", series: "Saga"))
+
+    #expect(linked.title == metron.title)
+    #expect(linked.publisher == metron.publisher)
+    #expect(linked.colorist == metron.colorist)
+    #expect(linked.webLinks == metron.webLinks)
+  }
+
+  @Test func testAnIssueNeverKeptIsNotSaved() async {
+    await #expect(throws: LocalError.notSaved("metron-1")) {
+      try await local.issue(for: ComicInfo.Match(id: "metron-1", heading: "Saga (2012) #99", series: "Saga"))
+    }
+    #expect(LocalError.notSaved("metron-1").localizedDescription == "Nothing is saved for metron-1.")
+  }
+
+  @Test func testAMatchIDThatIsNotLocalsIsInvalid() async {
+    await #expect(throws: LocalError.invalidIssueID("31660")) {
+      try await local.issue(for: ComicInfo.Match(id: "31660", heading: "Saga (2012) #1", series: "Saga"))
+    }
+    #expect(
+      LocalError.invalidIssueID("31660").localizedDescription
+        == "“31660” isn’t a ComicInfoLocal ID, such as metron-31660.")
+  }
+
+  // MARK: Issue at a URL
+
+  @Test func testTheIssueAtAURLIsTheKeptIssueWhosePageItIs() async throws {
+    let comicVinePage = "https://comicvine.gamespot.com/cory-doctorows-futuristic-tales-of-the-here-and-no/4000-140529/"
+
+    #expect(try await local.issue(at: url("https://metron.cloud/issue/saga-2012-1/"))?.title == "Chapter One")
+    #expect(try await local.issue(at: url("https://www.comics.org/issue/911609/"))?.series == "Saga")
+    #expect(try await local.issue(at: url(comicVinePage))?.title == "Anda's Game")
+  }
+
+  @Test func testAMissingTrailingSlashIsIgnored() async throws {
+    #expect(try await local.issue(at: url("https://www.comics.org/issue/911609"))?.series == "Saga")
+  }
+
+  @Test func testAPageWhoseIssueWasNeverKeptIsNil() async throws {
+    #expect(try await local.issue(at: url("https://www.comics.org/issue/1/")) == nil)
+  }
+
+  private func url(_ text: String) throws -> URL {
+    try #require(URL(string: text))
+  }
 }

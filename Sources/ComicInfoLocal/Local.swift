@@ -17,7 +17,7 @@ import Foundation
 ///
 /// Later, with no network, `local` is a source like the others. The kept files are comicinfo-local's,
 /// so the Ruby gem and this package can share one root folder.
-public struct Local: Sendable {
+public struct Local: ComicInfo.MetadataSource {
   /// The folder in the data directory that's the root when none is given.
   public static let folder = "comicinfo-local"
 
@@ -52,6 +52,84 @@ public struct Local: Sendable {
   public func missingDetails(for issue: ComicInfo.Issue) -> String? {
     guard Self.present(issue.series) == nil || Self.present(issue.number) == nil else { return nil }
     return "ComicInfoLocal needs a Series and a Number to search for."
+  }
+
+  /// Each kept issue with the issue's number in a series whose name contains its series, best first.
+  ///
+  /// Case is ignored in series names, and leading zeros in numbers, so "saga" #001 finds Saga #1.
+  /// Issues Metron links to other providers' kept issues are one match, with Metron's ID.
+  public func matches(for issue: ComicInfo.Issue) async throws -> [ComicInfo.Match] {
+    let series = (issue.series ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let number = Self.normalized(issue.number)
+
+    let found = try linkedIssues().filter { linked in
+      linked.savedIssues.contains { saved in
+        (saved.issue.series ?? "").lowercased().contains(series) && Self.normalized(saved.issue.number) == number
+      }
+    }
+    return found.map(\.match).ranked(for: issue)
+  }
+
+  /// Everything kept about the match's issue: what its preferred provider said, with blanks filled
+  /// from the issues it's linked to, each read as its provider's adapter reads it.
+  ///
+  /// Metron is preferred, then Comic Vine, then the GCD.
+  public func issue(for match: ComicInfo.Match) async throws -> ComicInfo.Issue {
+    guard Self.isLocalID(match.id) else { throw LocalError.invalidIssueID(match.id) }
+    guard let linked = try linkedIssues().first(where: { $0.contains(match.id) }) else {
+      throw LocalError.notSaved(match.id)
+    }
+    return linked.issue
+  }
+
+  /// The kept issue whose page on its provider's site is `url`, merged as `issue(for:)` merges it,
+  /// or `nil` when no kept issue has that page.
+  ///
+  /// A trailing slash is ignored.
+  public func issue(at url: URL) async throws -> ComicInfo.Issue? {
+    let page = Self.withoutTrailingSlash(url.absoluteString.trimmingCharacters(in: .whitespacesAndNewlines))
+    let linked = try linkedIssues().first { candidate in
+      candidate.webLinks.contains { Self.withoutTrailingSlash($0) == page }
+    }
+    return linked?.issue
+  }
+
+  /// Every kept issue, linked to the other providers' kept issues Metron says are the same one.
+  func linkedIssues() throws -> [LinkedIssues] {
+    let all = try savedIssues()
+    var unclaimed = Dictionary(uniqueKeysWithValues: all.map { ($0.localID, $0) })
+
+    return all.compactMap { saved in
+      guard unclaimed[saved.localID] != nil else { return nil }
+      let claimed = ([saved.localID] + saved.linkedIDs).compactMap { unclaimed.removeValue(forKey: $0) }
+      return LinkedIssues(savedIssues: claimed)
+    }
+  }
+
+  /// Every issue kept from every provider.
+  private func savedIssues() throws -> [SavedIssue] {
+    try Provider.allCases.flatMap { provider in
+      try store.ids(provider: provider, resource: "issue").map { id in
+        try SavedIssue(provider: provider, id: id, store: store)
+      }
+    }
+  }
+
+  /// Whether `id` is a provider and its ID, such as "metron-31660".
+  private static func isLocalID(_ id: String) -> Bool {
+    let parts = id.split(separator: "-", maxSplits: 1)
+    guard parts.count == 2, Provider(rawValue: String(parts[0])) != nil else { return false }
+    return parts[1].allSatisfy { $0.isASCII && $0.isNumber }
+  }
+
+  /// The number without leading zeros, so 001 and 1 are the same issue.
+  private static func normalized(_ number: String?) -> String {
+    let trimmed = (number ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.replacing(/^0+(?=\d)/, with: "")
+  }
+
+  private static func withoutTrailingSlash(_ text: String) -> String {
+    text.hasSuffix("/") ? String(text.dropLast()) : text
   }
 
   /// `text`, or `nil` when it's blank.
