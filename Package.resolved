@@ -1,0 +1,78 @@
+{
+  "originHash" : "26224d0d53aa11651964723e5a6871076377ab336c62d6446183b380612199c8",
+  "pins" : [
+    {
+      "identity" : "aexml",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tadija/AEXML.git",
+      "state" : {
+        "revision" : "d2083adcf4d1383c858f5d3d0f24256459d3f59a",
+        "version" : "4.7.4"
+      }
+    },
+    {
+      "identity" : "comicinfo.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/veganstraightedge/ComicInfo.swift.git",
+      "state" : {
+        "revision" : "356973f525b34aef3210322789c40b9b28f7e251",
+        "version" : "1.12.0"
+      }
+    },
+    {
+      "identity" : "comicinfocomicvine.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/veganstraightedge/ComicInfoComicVine.swift.git",
+      "state" : {
+        "revision" : "eac4c3f60b38e215b820fc2463480a255d3d4161",
+        "version" : "0.3.0"
+      }
+    },
+    {
+      "identity" : "comicinfograndcomicsdatabase.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/veganstraightedge/ComicInfoGrandComicsDatabase.swift.git",
+      "state" : {
+        "revision" : "49572c28d43e924038699e0b23a87513efd85b78",
+        "version" : "0.3.0"
+      }
+    },
+    {
+      "identity" : "comicinfometron.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/veganstraightedge/ComicInfoMetron.swift.git",
+      "state" : {
+        "revision" : "7d65030c4a0fa03a176ea848328c5ad03b6db442",
+        "version" : "0.3.0"
+      }
+    },
+    {
+      "identity" : "swift-argument-parser",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-argument-parser.git",
+      "state" : {
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
+      }
+    },
+    {
+      "identity" : "swiftsoup",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/scinfu/SwiftSoup.git",
+      "state" : {
+        "revision" : "83ccafb50878ed7ea8886f4a3b107fa4caece252",
+        "version" : "2.14.5"
+      }
+    },
+    {
+      "identity" : "yams",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jpsim/Yams.git",
+      "state" : {
+        "revision" : "a2bfbce1e81b25c497111762e8082d1062c9cee0",
+        "version" : "6.3.0"
+      }
+    }
+  ],
+  "version" : 3
+}
